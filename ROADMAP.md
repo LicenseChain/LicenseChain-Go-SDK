@@ -2,6 +2,8 @@
 
 ## Current Focus
 
+- **Tagged v1.0.3 (2026-12-12):** MIT relicense on `main` published for pkg.go.dev module consumers.
+
 - Keep default base URL and normalization aligned with `https://api.licensechain.app/v1`.
 - Maintain `VerifyLicenseWithDetails` and JWKS helper stability.
 - Keep module/toolchain matrix current with supported Go releases.
