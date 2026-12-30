@@ -151,6 +151,25 @@ if err != nil {
 }
 ```
 
+### Device Activation
+
+Products set to explicit activation require the device to activate before verification succeeds. Store the returned `activationToken`; deactivation needs it.
+
+```go
+// Activate this device (hardware ID defaults to this machine when omitted)
+activation, err := client.Activate("LICENSE-KEY-HERE", "", "Office laptop")
+if err != nil {
+    log.Printf("Activation failed: %v", err)
+}
+fmt.Printf("Activation token: %v\n", activation["activationToken"])
+
+// Verify as usual once the device is activated
+valid, err := client.ValidateLicense("LICENSE-KEY-HERE")
+
+// Release the device, for example before moving to a new machine
+_, err = client.Deactivate("LICENSE-KEY-HERE", activation["activationToken"].(string), "")
+```
+
 ### Webhook Integration
 
 ```go

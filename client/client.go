@@ -159,6 +159,47 @@ func (c *LicenseChainClient) VerifyLicenseWithDetails(licenseKey string, hwuid .
 	return response, nil
 }
 
+// Activate binds this device with POST /licenses/activate. When hwuid is omitted, the helper uses the same default hardware ID as verify.
+// Retrying the same key and device returns the same activationToken.
+func (c *LicenseChainClient) Activate(licenseKey string, hwuid string, label string) (map[string]interface{}, error) {
+	if err := ValidateNotEmpty(licenseKey, "license_key"); err != nil {
+		return nil, err
+	}
+	req := map[string]string{"key": licenseKey}
+	if strings.TrimSpace(hwuid) != "" {
+		req["hwuid"] = strings.TrimSpace(hwuid)
+	} else {
+		req["hwuid"] = GenerateDefaultHWUID()
+	}
+	if strings.TrimSpace(label) != "" {
+		req["label"] = strings.TrimSpace(label)
+	}
+	var response map[string]interface{}
+	if err := c.makeRequest("POST", "/licenses/activate", req, &response); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+// Deactivate releases a device activated by Activate, using its activationToken.
+func (c *LicenseChainClient) Deactivate(licenseKey string, activationToken string, hwuid string) (map[string]interface{}, error) {
+	if err := ValidateNotEmpty(licenseKey, "license_key"); err != nil {
+		return nil, err
+	}
+	if err := ValidateNotEmpty(activationToken, "activation_token"); err != nil {
+		return nil, err
+	}
+	req := map[string]string{"key": licenseKey, "activationToken": activationToken}
+	if strings.TrimSpace(hwuid) != "" {
+		req["hwuid"] = strings.TrimSpace(hwuid)
+	}
+	var response map[string]interface{}
+	if err := c.makeRequest("POST", "/licenses/deactivate", req, &response); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
 // Health Check
 
 // Ping pings the API
@@ -191,27 +232,31 @@ func (c *LicenseChainClient) Health() (*HealthResponse, error) {
 func (c *LicenseChainClient) makeRequest(method, endpoint string, body interface{}, result interface{}) error {
 	normalizedEndpoint := normalizeEndpoint(c.baseURL, endpoint)
 
-	var reqBody io.Reader
+	var jsonData []byte
 	if body != nil {
-		jsonData, err := json.Marshal(body)
+		var err error
+		jsonData, err = json.Marshal(body)
 		if err != nil {
 			return fmt.Errorf("failed to marshal request body: %v", err)
 		}
-		reqBody = bytes.NewBuffer(jsonData)
 	}
-
-	req, err := http.NewRequest(method, c.baseURL+normalizedEndpoint, reqBody)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %v", err)
-	}
-
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-API-Version", "1.0")
-	req.Header.Set("X-Platform", "go-sdk")
-	req.Header.Set("User-Agent", "LicenseChain-Go-SDK/1.0.0")
 
 	return RetryWithBackoff(func() error {
+		var reqBody io.Reader
+		if jsonData != nil {
+			reqBody = bytes.NewBuffer(jsonData)
+		}
+		req, err := http.NewRequest(method, c.baseURL+normalizedEndpoint, reqBody)
+		if err != nil {
+			return fmt.Errorf("failed to create request: %v", err)
+		}
+
+		req.Header.Set("Authorization", "Bearer "+c.apiKey)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-API-Version", "1.0")
+		req.Header.Set("X-Platform", "go-sdk")
+		req.Header.Set("User-Agent", "LicenseChain-Go-SDK/1.0.0")
+
 		resp, err := c.client.Do(req)
 		if err != nil {
 			return err
